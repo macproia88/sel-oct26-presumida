@@ -113,7 +113,7 @@ details.more summary{cursor:pointer;font-size:13px;font-weight:700;color:var(--l
 .envbar button{font:inherit;font-weight:700;background:var(--yolk);color:var(--ink-on-yolk);border:0;border-radius:8px;padding:8px 12px;cursor:pointer}
 .reenviar{font-size:13px;color:var(--link);background:none;border:0;padding:0;cursor:pointer;text-decoration:underline}
 </style></head><body>
-<div id="lp-upd" style="font:12px/1.4 system-ui,-apple-system,Segoe UI,sans-serif;color:#6b6b6b;text-align:right;padding:6px 16px;position:relative;z-index:31">Última actualización: 30/12/2026 a las 07:40 (hora Argentina)</div>
+<div id="lp-upd" style="font:12px/1.4 system-ui,-apple-system,Segoe UI,sans-serif;color:#6b6b6b;text-align:right;padding:6px 16px;position:relative;z-index:31">Última actualización: 30/12/2026 a las 08:27 (hora Argentina)</div>
 
 <div class="lock" id="lock"><form id="lockForm">
   <h2>Selección <span style="background:var(--yolk);padding:0 6px">Octubre</span></h2>
@@ -158,7 +158,7 @@ details.more summary{cursor:pointer;font-size:13px;font-weight:700;color:var(--l
       <li><b>Descartados:</b> los que no cumplen el aviso (zona, full time o experiencia) o sacan menos de 79 puntos o cambian de trabajo seguido (promedio menor a 1 año y 2 o más trabajos cortos) se borran y no aparecen en el tablero. Los de "Revisar a mano" no se borran porque todavía no se pudo leer su CV.</li>
       <li><b>Descartado a mano:</b> si en este tablero marcás a alguien como "Descartado", en la próxima actualización (todos los días a las 7:40) se borra de este tablero. Cada tablero tiene sus propios descartados: si Ale descarta a alguien que fue encargado, sigue en el tablero de encargados de Sebastián hasta que él también lo descarte; recién ahí se borran sus datos y su CV.</li>
       <li><b>Requisitos del aviso:</b> vivir en Vicente López, San Isidro o San Martín; disponibilidad full time; cocina con experiencia en cocina o gastronomía; atención con al menos un trabajo (para poder dar referencias). Si el CV no dice zona o disponibilidad, no se descarta: queda con alerta.</li>
-      <li><b>Puntaje (0 a 100):</b> Permanencia hasta 35 · Experiencia hasta 30 · Cercanía hasta 20 · Aviso hasta 15. Tocá "Ver trabajos y puntaje" en cada ficha para ver el detalle.</li>
+      <li id="liPts"><b>Puntaje (0 a 100):</b> Permanencia hasta 35 · Experiencia hasta 30 · Cercanía hasta 20 · Aviso hasta 15. Tocá "Ver trabajos y puntaje" en cada ficha para ver el detalle.</li>
       <li><b>Fue encargado/a:</b> algún puesto del CV dice encargado/a (de local, turno, salón, caja, cocina…), subencargado/a, jefe/a de cocina o salón, gerente de turno, supervisor/a, responsable de turno o local, o líder de equipo. No cuenta "encargada de limpieza" o "de edificio". No suma puntaje: es un filtro para encontrarlos rápido. "Encargados estables" = fue encargado/a y además en promedio duró 2 años o más en sus trabajos.</li>
       <li><b>No se usó:</b> edad, sexo, estado civil, hijos, nacionalidad ni foto.</li>
       <li><b>Ojo:</b> los datos los leyó Claude de cada CV. Antes de llamar, abrí el CV con el botón.</li>
@@ -386,7 +386,7 @@ details.more summary{cursor:pointer;font-size:13px;font-weight:700;color:var(--l
     if (c.enc && c.enc.length) box.append(el('div','encbox', 'Como encargado/a: ' + c.enc.join(' · ')));
     const permTxt = c.prom == null ? (c.ts.length ? 'sin fechas: 10 fijos' : 'sin experiencia') : ('promedio ' + c.prom + ' meses, ' + c.cortos + ' trabajo(s) < 1 año');
     const ftTxt = (c.ft||'').startsWith('si') ? 'full time: sí' : (c.ft||'').startsWith('no dice') || !c.ft ? 'full time: no dice' : 'full time: no';
-    [['Permanencia', c.pp, 35, permTxt], ['Experiencia', c.pe, 30, c.ext], ['Cercanía', c.pz, 20, c.part || 'zona sin dato'], ['Aviso', c.pa, 15, ftTxt + '; referencias: ' + (c.ref || 'no menciona')]]
+    (c.ptsdef || [['Permanencia', c.pp, 35, permTxt], ['Experiencia', c.pe, 30, c.ext], ['Cercanía', c.pz, 20, c.part || 'zona sin dato'], ['Aviso', c.pa, 15, ftTxt + '; referencias: ' + (c.ref || 'no menciona')]])
       .forEach(([n,v,mx,why]) => { const d = el('div'); d.append(el('b',null, n+': '+v+'/'+mx)); d.append(el('div',null,why)); p.append(d); });
     box.append(p);
     const f = el('p','sync', 'Archivo: ' + (c.arch || '—') + ' · Mail del ' + c.fecha + (c.mail ? ' · ' + c.mail : ''));
@@ -419,6 +419,7 @@ details.more summary{cursor:pointer;font-size:13px;font-weight:700;color:var(--l
     const frag = document.createDocumentFragment(); rows.forEach(c => frag.append(card(c))); list.append(frag);
   }
 
+  if (D.ptsNota){ const li = document.getElementById('liPts'); if (li) li.innerHTML = D.ptsNota; }
   if (D.titulo){ const h = $('#titulo'); h.textContent = D.titulo[0] + ' '; h.append(el('span', null, D.titulo[1])); document.title = D.titulo[0] + ' ' + D.titulo[1]; }
   $('#sub').textContent = (D.quien ? D.quien + ' · ' : '') + 'CVs recibidos hasta el ' + (D.corte || D.generado) + ' · ' + D.personas + ' candidatos que cumplen o hay que revisar · ' + (D.descartados || 0) + ' descartados (no cumplen, cambian seguido o menos de 79 puntos)' + (D.desc_tablero ? ' · ' + D.desc_tablero + ' descartados a mano en este tablero' : '');
   fillSelects(); renderTabs(); render();

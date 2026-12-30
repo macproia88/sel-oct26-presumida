@@ -257,7 +257,7 @@ TABS_ENC = [
 def datos_tablero(da, clave_t, excl_ids, corte):
     t = json.loads(json.dumps(da))
     if clave_t == 'equipo':
-        t['cands'] = [c for c in t['cands'] if c['id'] not in excl_ids]
+        t['cands'] = [c for c in t['cands'] if c['id'] not in excl_ids and not c.get('solo_enc')]
         t['tabs'] = [
             ['atencion', 'Atención', 'Cumplen el aviso y no cambian de trabajo seguido. Están ordenados por la fecha en que mandaron el CV, los más nuevos primero; con el selector de orden podés verlos por puntaje (primero los estables, después los intermedios).'],
             ['cocina', 'Cocina', 'Igual que Atención, para la búsqueda de cocinera/o.'],
@@ -266,7 +266,17 @@ def datos_tablero(da, clave_t, excl_ids, corte):
         t['titulo'] = ['Selección', 'Equipo']; t['quien'] = 'Tablero de Ale (vendedores/as, cocina y encargados)'
     else:
         cs = [c for c in t['cands'] if es_encargado(c) and c['id'] not in excl_ids]
-        for c in cs: c['lista'] = 'enc'
+        for c in cs:
+            c['lista'] = 'enc'
+            pe = c.get('pen')
+            if pe:  # en este tablero se usa el puntaje de encargado/a
+                c['tot_vend'] = c['tot']; c['tot'] = pe['tot']
+                c['ptsdef'] = [['Experiencia a cargo', pe['pm'], 35, pe['mt']], ['Rubro donde estuvo a cargo', pe['pr'], 15, pe['rt']],
+                               ['Permanencia', pe['pp'], 20, 'promedio en sus trabajos'], ['Cercanía', pe['pz'], 20, c.get('part') or 'zona sin dato'],
+                               ['Disponibilidad', pe['pa'], 10, 'full time: ' + (c.get('ft') or 'no dice')]]
+        t['ptsNota'] = ('<b>Puntaje de encargado/a (0 a 100):</b> Experiencia a cargo hasta 35 (meses sumados como encargado/a, supervisor/a o jefe/a: 4 años o más = 35, 2 años = 28, 1 año = 20, menos o sin fechas = 12) · '
+                        'Rubro hasta 15 (fábrica de pastas 15, gastronomía 13, comercio con atención 9, otro 4) · Permanencia hasta 20 · Cercanía hasta 20 · Disponibilidad full time hasta 10. '
+                        'Es distinto del puntaje de vendedor/a o cocina del tablero de Ale. Tocá "Ver trabajos y puntaje" en cada ficha para ver el detalle.')
         cs.sort(key=lambda c: (not c['grupo'].startswith('1.'), -c['tot']))
         cont = {}
         for c in cs: cont[c['lista']] = cont.get(c['lista'], 0) + 1; c['pos'] = cont[c['lista']]
@@ -328,7 +338,8 @@ def armar(repo, work, pw, corte):
     # 1b) DESCARTAR a los que no cumplen el aviso: se borran sus datos y su CV; solo queda el ID del mail como "ya leído"
     borrar_art = []
     PUNTAJE_MIN = int(est.get('puntaje_min', 79))  # Walter pidió descartar también los de menos de 79 puntos
-    fuera = [c for c in d['cands'] if c['lista'] in ('nocumplen', 'cambian') or (c['lista'] in ('atencion', 'cocina') and c['tot'] < PUNTAJE_MIN)]
+    def salva_enc(c): return bool(c.get('enc')) and bool(c.get('pen')) and c['pen']['tot'] >= PUNTAJE_MIN
+    fuera = [c for c in d['cands'] if c['lista'] in ('nocumplen', 'cambian') or (c['lista'] in ('atencion', 'cocina') and c['tot'] < PUNTAJE_MIN and not salva_enc(c))]
     # Descartados a mano en cada tablero (los lee la actualización de la base de cada tablero, ver 'descartes').
     # Se borra del todo solo si ya no queda en ningún tablero: equipo (todos) y encargados (los que fueron encargados).
     excl = est.setdefault('excl', {'equipo': [], 'encargados': []})
@@ -360,6 +371,8 @@ def armar(repo, work, pw, corte):
         print('descartados ahora:', len(fuera), '| total descartados:', est['descartados'])
         d = correr_excel()
     json.dump(borrar_art, open(os.path.join(work, 'borrar_artifact.json'), 'w'))
+    for c in d['cands']:
+        if c['lista'] in ('atencion', 'cocina') and c['tot'] < PUNTAJE_MIN: c['solo_enc'] = True  # quedan solo en el tablero de encargados
     # 2) CVs: los que ya estaban se reutilizan; los nuevos se buscan en WORK/adjuntos
     os.makedirs(os.path.join(repo, 'cv'), exist_ok=True)
     art_dir = os.path.join(work, 'artifact', 'cv'); os.makedirs(art_dir, exist_ok=True)

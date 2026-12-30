@@ -349,6 +349,32 @@ def cargos_encargado(ts):
     return out
 for r in cands: r['enc'] = cargos_encargado(r['trabajos_n'])
 
+
+# ---------- puntaje para el tablero de encargados (Juan 30/12: el puntaje de vendedor no mostraba bien a una supervisora de fábrica de pastas) ----------
+def trabajos_encargado(ts):
+    out = []
+    for t in ts:
+        txt = norm(t['cargo'])
+        if _ENC_NO.search(txt) and not re.search(r"cocina|local|turno|salon", txt): continue
+        if _ENC_SI.search(txt): out.append(t)
+    return out
+def puntaje_encargado(r):
+    js = trabajos_encargado(r['trabajos_n'])
+    if not js: return None
+    m = sum(meses(t) or 0 for t in js)
+    pm = 35 if m >= 48 else 28 if m >= 24 else 20 if m >= 12 else 12
+    mt = (f'{m} meses a cargo' if m else 'a cargo, sin fechas') + ' (4 años o más = 35)'
+    def es_pasta(t): return 'pasta' in norm(t['empresa'] + ' ' + t['rubro'])
+    if any(es_pasta(t) for t in js): pr, rt = 15, 'fue encargado/a en fábrica de pastas'
+    elif any(t['gastro'] for t in js): pr, rt = 13, 'fue encargado/a en gastronomía'
+    elif any(t['atencion'] for t in js): pr, rt = 9, 'fue encargado/a en comercio con atención al público'
+    else: pr, rt = 4, 'fue encargado/a en otro rubro'
+    pp = round(r['pts_perm'] * 20 / 35)
+    ft = norm(r.get('full_time'))
+    pa = 10 if ft.startswith('si') else (5 if (ft.startswith('no dice') or not ft) else 0)
+    return {'tot': pm + pr + pp + r['pts_zona'] + pa, 'pm': pm, 'mt': mt, 'pr': pr, 'rt': rt, 'pp': pp, 'pz': r['pts_zona'], 'pa': pa}
+for r in cands: r['pen'] = puntaje_encargado(r)
+
 ORDEN = {'1. Estable (2 años o más)': 0, '2. Intermedio': 1, 'Sin fechas, revisar': 2}
 cumplen = [r for r in cands if not r['motivos'] and r['grupo'] in ORDEN]
 sinleer = sorted([r for r in cands if not r['motivos'] and r['grupo'] == 'CV sin leer'], key=lambda r: r.get('nombre') or '')
@@ -434,29 +460,29 @@ for i in range(1, len(rows) + 1):
         for c in (1, 2, 3): wsr.cell(row=i, column=c).fill = AMARILLO
 
 wse = wb.create_sheet('Encargados')
-encabezado(wse, ['Lista', 'Pos.', 'Puntaje', 'Nombre', 'Teléfono', 'Partido', 'Puesto', 'Permanencia', 'Experiencia como encargado/a', 'Abrir CV', 'ID candidato'], [16, 6, 9, 26, 15, 15, 16, 20, 70, 10, 19])
-wse.freeze_panes = 'E2'
+encabezado(wse, ['Lista', 'Pos.', 'Puntaje vendedor/cocina', 'Puntaje encargado/a', 'Nombre', 'Teléfono', 'Partido', 'Puesto', 'Permanencia', 'Experiencia como encargado/a', 'Abrir CV', 'ID candidato'], [16, 6, 11, 11, 26, 15, 15, 16, 20, 70, 10, 19])
+wse.freeze_panes = 'F2'
 fe = 2
 for nombre_l, rs in (('Atención', rank_at), ('Cocina', rank_co), ('Cambian seguido', cambian), ('Revisar a mano', sinleer), ('No cumplen', nocumplen)):
     for pos, r in enumerate(rs, 1):
         if not r['enc']: continue
-        vals = [nombre_l, pos, r['total'], r.get('nombre'), r.get('telefono'), r['partido_n'] or 'sin dato', r['puesto_eval'], GRUPO_TXT_X(r['grupo']), ' ; '.join(r['enc']), 'Abrir CV', r['id']]
+        vals = [nombre_l, pos, r['total'], (r['pen'] or {}).get('tot'), r.get('nombre'), r.get('telefono'), r['partido_n'] or 'sin dato', r['puesto_eval'], GRUPO_TXT_X(r['grupo']), ' ; '.join(r['enc']), 'Abrir CV', r['id']]
         for c, v in enumerate(vals, 1):
             cell = wse.cell(row=fe, column=c, value=v); cell.font = BODY; cell.alignment = WRAP; cell.border = BORDE
-        wse.cell(row=fe, column=10).hyperlink = r['link']; wse.cell(row=fe, column=10).font = LINK
+        wse.cell(row=fe, column=11).hyperlink = r['link']; wse.cell(row=fe, column=11).font = LINK
         fe += 1
 wse.cell(row=fe + 1, column=1, value='Se marca "encargado/a" cuando algún puesto del CV dice encargado/a (de local, turno, salón, caja, cocina…), subencargado/a, jefe/a de cocina o salón, gerente de turno, supervisor/a, responsable de turno o local, o líder de equipo. No cuenta "encargada de limpieza", "de edificio" y similares, que no son a cargo de un local o equipo.').font = Font(name=F, size=9, italic=True)
 wsx = wb.create_sheet('Encargados estables')
-encabezado(wsx, ['Lista', 'Pos.', 'Puntaje', 'Nombre', 'Teléfono', 'Partido', 'Puesto', 'Permanencia', 'Experiencia como encargado/a', 'Abrir CV', 'ID candidato'], [16, 6, 9, 26, 15, 15, 16, 20, 70, 10, 19])
-wsx.freeze_panes = 'E2'
+encabezado(wsx, ['Lista', 'Pos.', 'Puntaje vendedor/cocina', 'Puntaje encargado/a', 'Nombre', 'Teléfono', 'Partido', 'Puesto', 'Permanencia', 'Experiencia como encargado/a', 'Abrir CV', 'ID candidato'], [16, 6, 11, 11, 26, 15, 15, 16, 20, 70, 10, 19])
+wsx.freeze_panes = 'F2'
 fe = 2
 for nombre_l, rs in (('Atención', rank_at), ('Cocina', rank_co), ('No cumplen', nocumplen)):
     for pos, r in enumerate(rs, 1):
         if not r['enc'] or not r['grupo'].startswith('1.'): continue
-        vals = [nombre_l, pos, r['total'], r.get('nombre'), r.get('telefono'), r['partido_n'] or 'sin dato', r['puesto_eval'], GRUPO_TXT_X(r['grupo']), ' ; '.join(r['enc']), 'Abrir CV', r['id']]
+        vals = [nombre_l, pos, r['total'], (r['pen'] or {}).get('tot'), r.get('nombre'), r.get('telefono'), r['partido_n'] or 'sin dato', r['puesto_eval'], GRUPO_TXT_X(r['grupo']), ' ; '.join(r['enc']), 'Abrir CV', r['id']]
         for c, v in enumerate(vals, 1):
             cell = wsx.cell(row=fe, column=c, value=v); cell.font = BODY; cell.alignment = WRAP; cell.border = BORDE
-        wsx.cell(row=fe, column=10).hyperlink = r['link']; wsx.cell(row=fe, column=10).font = LINK
+        wsx.cell(row=fe, column=11).hyperlink = r['link']; wsx.cell(row=fe, column=11).font = LINK
         fe += 1
 wsx.cell(row=fe + 1, column=1, value='Se marca "encargado/a" cuando algún puesto del CV dice encargado/a (de local, turno, salón, caja, cocina…), subencargado/a, jefe/a de cocina o salón, gerente de turno, supervisor/a, responsable de turno o local, o líder de equipo. Estables = en promedio duraron 2 años o más en sus trabajos (columna Permanencia).').font = Font(name=F, size=9, italic=True)
 wb.move_sheet('Detalle trabajos', offset=len(wb.sheetnames))
@@ -491,7 +517,7 @@ def bloque(r, lista):
             'cortos': r['cortos'], 'largo': r['largo'], 'disp': r.get('disponibilidad') or '', 'ft': r.get('full_time') or '',
             'res': r.get('resumen') or '', 'al': r['alertas'], 'mot': r['motivos'], 'pp': r['pts_perm'], 'pe': r['pts_exp'],
             'pz': r['pts_zona'], 'pa': r['pts_aviso'], 'tot': r['total'], 'ext': r['exp_txt'], 'ref': r.get('referencias') or '',
-            'arch': r.get('archivo') or '', 'link': r['link'], 'fecha': r.get('fecha_mail') or '', 'veces': r['veces'], 'ts': ts, 'enc': r['enc'], 'mids': [r['message_id']] + r['otros_mails']}
+            'arch': r.get('archivo') or '', 'link': r['link'], 'fecha': r.get('fecha_mail') or '', 'veces': r['veces'], 'ts': ts, 'enc': r['enc'], 'pen': r['pen'], 'mids': [r['message_id']] + r['otros_mails']}
 
 tab = []
 for lista, rs in (('atencion', rank_at), ('cocina', rank_co), ('cambian', cambian), ('nocumplen', nocumplen), ('revisar', sinleer)):
