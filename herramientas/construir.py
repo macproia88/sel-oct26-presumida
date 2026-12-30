@@ -254,10 +254,31 @@ TABS_ENC = [
 ]
 
 
+NOTA_PTS_ENC = ('<b>Puntaje de encargado/a (0 a 100)</b>, el que se ve en la pestaña Encargados: Experiencia a cargo hasta 35 (meses sumados como encargado/a, supervisor/a o jefe/a: 4 años o más = 35, 2 años = 28, 1 año = 20, menos o sin fechas = 12) · '
+                'Rubro hasta 15 (fábrica de pastas 15, gastronomía 13, comercio con atención 9, otro 4) · Permanencia hasta 20 · Cercanía hasta 20 · Disponibilidad full time hasta 10. '
+                'Tocá "Ver trabajos y puntaje" en cada ficha para ver el detalle.')
+
+
+def extras_encargado(cands):
+    """Puntaje y posición de encargado/a para la pestaña Encargados (en los dos tableros)."""
+    cs = [c for c in cands if c.get('pen') and c.get('enc')]
+    for c in cs:
+        pe = c['pen']
+        c['ptsdef_enc'] = [['Experiencia a cargo', pe['pm'], 35, pe['mt']], ['Rubro donde estuvo a cargo', pe['pr'], 15, pe['rt']],
+                           ['Permanencia', pe['pp'], 20, 'promedio en sus trabajos'], ['Cercanía', pe['pz'], 20, c.get('part') or 'zona sin dato'],
+                           ['Disponibilidad', pe['pa'], 10, 'full time: ' + (c.get('ft') or 'no dice')]]
+    cs.sort(key=lambda c: (not c['grupo'].startswith('1.'), -c['pen']['tot']))
+    for i, c in enumerate(cs, 1): c['pos_enc'] = i
+
+
 def datos_tablero(da, clave_t, excl_ids, corte):
     t = json.loads(json.dumps(da))
     if clave_t == 'equipo':
-        t['cands'] = [c for c in t['cands'] if c['id'] not in excl_ids and not c.get('solo_enc')]
+        t['cands'] = [c for c in t['cands'] if c['id'] not in excl_ids]
+        for c in t['cands']:
+            if c.get('solo_enc'): c['lista'] = 'enc'  # buenos como encargado/a pero no como vendedor/cocina: solo en la pestaña Encargados
+        extras_encargado(t['cands'])
+        t['ptsNotaEnc'] = NOTA_PTS_ENC
         t['tabs'] = [
             ['atencion', 'Atención', 'Cumplen el aviso y no cambian de trabajo seguido. Están ordenados por la fecha en que mandaron el CV, los más nuevos primero; con el selector de orden podés verlos por puntaje (primero los estables, después los intermedios).'],
             ['cocina', 'Cocina', 'Igual que Atención, para la búsqueda de cocinera/o.'],
@@ -268,15 +289,9 @@ def datos_tablero(da, clave_t, excl_ids, corte):
         cs = [c for c in t['cands'] if es_encargado(c) and c['id'] not in excl_ids]
         for c in cs:
             c['lista'] = 'enc'
-            pe = c.get('pen')
-            if pe:  # en este tablero se usa el puntaje de encargado/a
-                c['tot_vend'] = c['tot']; c['tot'] = pe['tot']
-                c['ptsdef'] = [['Experiencia a cargo', pe['pm'], 35, pe['mt']], ['Rubro donde estuvo a cargo', pe['pr'], 15, pe['rt']],
-                               ['Permanencia', pe['pp'], 20, 'promedio en sus trabajos'], ['Cercanía', pe['pz'], 20, c.get('part') or 'zona sin dato'],
-                               ['Disponibilidad', pe['pa'], 10, 'full time: ' + (c.get('ft') or 'no dice')]]
-        t['ptsNota'] = ('<b>Puntaje de encargado/a (0 a 100):</b> Experiencia a cargo hasta 35 (meses sumados como encargado/a, supervisor/a o jefe/a: 4 años o más = 35, 2 años = 28, 1 año = 20, menos o sin fechas = 12) · '
-                        'Rubro hasta 15 (fábrica de pastas 15, gastronomía 13, comercio con atención 9, otro 4) · Permanencia hasta 20 · Cercanía hasta 20 · Disponibilidad full time hasta 10. '
-                        'Es distinto del puntaje de vendedor/a o cocina del tablero de Ale. Tocá "Ver trabajos y puntaje" en cada ficha para ver el detalle.')
+            if c.get('pen'): c['tot_vend'] = c['tot']; c['tot'] = c['pen']['tot']; c['ptsdef'] = None
+        extras_encargado(cs)
+        t['ptsNota'] = NOTA_PTS_ENC + ' Es distinto del puntaje de vendedor/a o cocina del tablero de Ale.'
         cs.sort(key=lambda c: (not c['grupo'].startswith('1.'), -c['tot']))
         cont = {}
         for c in cs: cont[c['lista']] = cont.get(c['lista'], 0) + 1; c['pos'] = cont[c['lista']]

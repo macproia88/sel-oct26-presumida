@@ -197,12 +197,15 @@ details.more summary{cursor:pointer;font-size:13px;font-weight:700;color:var(--l
     if (v !== 'descartado' && a) a.remove();
   }
 
+  const E = c => tab === 'enc' && c.pen;  // en la pestaña Encargados se usa el puntaje de encargado/a
+  const TOT = c => E(c) ? c.pen.tot : c.tot;
+  const POS = c => E(c) ? (c.pos_enc || c.pos) : c.pos;
   function card(c){
     const k = el('article','card');
     const sc = el('div','score');
-    sc.append(el('span','pos','#'+c.pos));
-    const b = el('b', null, String(c.tot)); sc.append(b);
-    const bar = el('div','bar'); const i = el('i'); i.style.width = Math.max(0,Math.min(100,c.tot))+'%'; bar.append(i); sc.append(bar);
+    sc.append(el('span','pos','#'+POS(c)));
+    const b = el('b', null, String(TOT(c))); sc.append(b);
+    const bar = el('div','bar'); const i = el('i'); i.style.width = Math.max(0,Math.min(100,TOT(c)))+'%'; bar.append(i); sc.append(bar);
     sc.append(el('small', null, 'de 100'));
     k.append(sc);
 
@@ -320,7 +323,7 @@ details.more summary{cursor:pointer;font-size:13px;font-weight:700;color:var(--l
     if (c.enc && c.enc.length) box.append(el('div','encbox', 'Como encargado/a: ' + c.enc.join(' · ')));
     const permTxt = c.prom == null ? (c.ts.length ? 'sin fechas: 10 fijos' : 'sin experiencia') : ('promedio ' + c.prom + ' meses, ' + c.cortos + ' trabajo(s) < 1 año');
     const ftTxt = (c.ft||'').startsWith('si') ? 'full time: sí' : (c.ft||'').startsWith('no dice') || !c.ft ? 'full time: no dice' : 'full time: no';
-    (c.ptsdef || [['Permanencia', c.pp, 35, permTxt], ['Experiencia', c.pe, 30, c.ext], ['Cercanía', c.pz, 20, c.part || 'zona sin dato'], ['Aviso', c.pa, 15, ftTxt + '; referencias: ' + (c.ref || 'no menciona')]])
+    ((E(c) && c.ptsdef_enc) || c.ptsdef || [['Permanencia', c.pp, 35, permTxt], ['Experiencia', c.pe, 30, c.ext], ['Cercanía', c.pz, 20, c.part || 'zona sin dato'], ['Aviso', c.pa, 15, ftTxt + '; referencias: ' + (c.ref || 'no menciona')]])
       .forEach(([n,v,mx,why]) => { const d = el('div'); d.append(el('b',null, n+': '+v+'/'+mx)); d.append(el('div',null,why)); p.append(d); });
     box.append(p);
     const f = el('p','sync', 'Archivo: ' + (c.arch || '—') + ' · Mail del ' + c.fecha + (c.mail ? ' · ' + c.mail : ''));
@@ -345,8 +348,9 @@ details.more summary{cursor:pointer;font-size:13px;font-weight:700;color:var(--l
     });
     const ord = $('#fOrden').value;
     const ult = c => (c.env && c.env.length) ? c.env[c.env.length-1] : '';
-    if (ord === 'nuevo') rows.sort((a,b) => ult(b).localeCompare(ult(a)) || a.pos - b.pos);
-    else if (ord === 'viejo') rows.sort((a,b) => (ult(a)||'9999').localeCompare(ult(b)||'9999') || a.pos - b.pos);
+    if (ord === 'nuevo') rows.sort((a,b) => ult(b).localeCompare(ult(a)) || POS(a) - POS(b));
+    else if (ord === 'viejo') rows.sort((a,b) => (ult(a)||'9999').localeCompare(ult(b)||'9999') || POS(a) - POS(b));
+    else if (tab === 'enc') rows.sort((a,b) => POS(a) - POS(b));
     const list = $('#list'); list.textContent = '';
     $('#count').textContent = rows.length + ' candidato' + (rows.length===1?'':'s') + ' en esta lista';
     if (!rows.length){ list.append(el('p','empty','No hay candidatos con estos filtros.')); return; }
@@ -354,6 +358,7 @@ details.more summary{cursor:pointer;font-size:13px;font-weight:700;color:var(--l
   }
 
   if (D.ptsNota){ const li = document.getElementById('liPts'); if (li) li.innerHTML = D.ptsNota; }
+  if (D.ptsNotaEnc){ const li = document.getElementById('liPts'); if (li){ const n = document.createElement('li'); n.innerHTML = D.ptsNotaEnc; li.after(n); } }
   if (D.titulo){ const h = $('#titulo'); h.textContent = D.titulo[0] + ' '; h.append(el('span', null, D.titulo[1])); document.title = D.titulo[0] + ' ' + D.titulo[1]; }
   $('#sub').textContent = (D.quien ? D.quien + ' · ' : '') + 'CVs recibidos hasta el ' + (D.corte || D.generado) + ' · ' + D.personas + ' candidatos que cumplen o hay que revisar · ' + (D.descartados || 0) + ' descartados (no cumplen, cambian seguido o menos de 79 puntos)' + (D.desc_tablero ? ' · ' + D.desc_tablero + ' descartados a mano en este tablero' : '');
   fillSelects(); renderTabs(); render();
