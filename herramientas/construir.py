@@ -106,6 +106,9 @@ def sello_y_links(s, paginas=None):
     nav = (f'<nav id="lp-nav" style="font:13px/1.6 system-ui,-apple-system,Segoe UI,sans-serif;max-width:1180px;margin:24px auto 16px;'
            f'padding:12px 16px;border-top:1px solid rgba(128,128,128,.35);color:#6b6b6b">'
            f'<div style="font-weight:600;margin-bottom:4px">Páginas del negocio</div>{links}</nav>\n')
+    if '<body>' not in s:  # la plantilla de Claude no trae <head>/<body>: se arma el documento completo
+        s = ('<!doctype html><html lang="es"><head><meta charset="utf-8">'
+             '<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"></head><body>\n' + s + '\n</body></html>\n')
     i = s.find('<body>') + len('<body>')
     s = s[:i] + '\n' + upd + s[i:]
     j = s.rfind('</body>')
